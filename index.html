@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<meta name="description" content="Accordeur de guitare gratuit avec microphone, mode chromatique et accordage standard.">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
+<title>Accordeur de guitare</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1220;--panel:#151f31;--muted:#9aabc2;--text:#f4f7fb;--accent:#70e1c1;--red:#ff7777;--yellow:#ffd166}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% -10%,#233954 0,#0b1220 55%);font-family:system-ui,-apple-system,Segoe UI,sans-serif;color:var(--text);display:flex;justify-content:center;padding:24px 16px}
+main{width:min(100%,520px)}header{text-align:center;margin:10px 0 24px}h1{font-size:clamp(27px,7vw,38px);margin:0 0 8px;letter-spacing:-1px}header p{margin:0;color:var(--muted)}
+.panel{background:linear-gradient(145deg,#19263a,#121c2c);border:1px solid #293a52;border-radius:24px;padding:22px;margin:14px 0;box-shadow:0 18px 50px #0004}
+.controls{display:grid;grid-template-columns:1fr 1fr;gap:10px}.control label{display:block;color:var(--muted);font-size:13px;margin:0 0 7px}
+select,input{width:100%;background:#0d1726;color:var(--text);border:1px solid #354760;border-radius:12px;padding:12px;font:inherit}
+button{border:0;border-radius:15px;padding:15px 18px;font:700 16px system-ui;cursor:pointer;background:var(--accent);color:#082018;width:100%;margin-top:16px}
+button:disabled{opacity:.55;cursor:default}.status{text-align:center;color:var(--muted);min-height:24px;font-size:14px;margin-top:12px}
+.note{text-align:center;font-size:76px;font-weight:750;line-height:1.05;margin:12px 0 0;letter-spacing:-3px}.octave{text-align:center;color:var(--muted);font-size:14px}
+.freq{text-align:center;font-variant-numeric:tabular-nums;font-size:22px;margin:8px 0 18px}
+.meter{height:12px;background:#0a1320;border-radius:20px;position:relative;margin:28px 4px 8px;overflow:visible}
+.meter:before{content:"";position:absolute;left:50%;top:-6px;height:24px;width:2px;background:#d8e2ef;opacity:.7}
+.needle{position:absolute;left:50%;top:-12px;height:36px;width:4px;border-radius:4px;background:var(--yellow);transform:translateX(-50%);transition:left .08s linear}
+.meterlabels{display:flex;justify-content:space-between;color:var(--muted);font-size:12px}
+.tune{text-align:center;font-weight:700;font-size:18px;margin-top:17px;min-height:26px}
+.tune.good{color:var(--accent)}.tune.bad{color:var(--yellow)}
+.strings{display:grid;grid-template-columns:repeat(6,1fr);gap:7px;margin-top:16px}
+.strings button{margin:0;padding:12px 2px;background:#26364d;color:#dce7f4;border:1px solid #3b506b}
+.strings button.active{background:var(--accent);color:#092219;border-color:var(--accent)}
+.small{color:var(--muted);font-size:12px;text-align:center;line-height:1.5;margin:12px 0 0}
+footer{text-align:center;color:#71839b;font-size:12px;padding:8px 0 20px}
+@media(max-width:360px){.panel{padding:17px}.note{font-size:64px}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>🎸 Accordeur</h1><p>Un accordage simple, directement dans ton navigateur</p></header>
+<section class="panel">
+<div class="controls">
+<div class="control"><label for="mode">Mode</label><select id="mode"><option value="guitar">Guitare standard</option><option value="chromatic">Chromatique</option></select></div>
+<div class="control"><label for="a4">Diapason La₄</label><select id="a4"><option value="440">440 Hz</option><option value="442">442 Hz</option><option value="438">438 Hz</option><option value="435">435 Hz</option><option value="432">432 Hz</option></select></div>
+</div>
+<button id="start">🎙️ Démarrer l’accordeur</button>
+<div class="status" id="status">Appuie sur le bouton et autorise l’accès au microphone.</div>
+</section>
+<section class="panel" aria-live="polite">
+<div class="note" id="note">—</div><div class="octave" id="octave">Joue une seule corde à la fois</div>
+<div class="freq" id="frequency">— Hz</div>
+<div class="meter"><div class="needle" id="needle"></div></div>
+<div class="meterlabels"><span>♭ Trop bas</span><span>Juste</span><span>Trop haut ♯</span></div>
+<div class="tune" id="tune">En attente du son…</div>
+<div class="strings" id="strings">
+<button data-midi="40">Mi</button><button data-midi="45">La</button><button data-midi="50">Ré</button><button data-midi="55">Sol</button><button data-midi="59">Si</button><button data-midi="64">Mi</button>
+</div>
+<p class="small">La zone verte indique une corde accordée à ±5 cents. Pour un résultat précis, rapproche le téléphone de la guitare et évite les bruits autour.</p>
+</section>
+<footer>Accordeur gratuit · Fonctionne aussi hors connexion après installation</footer>
+</main>
+<script>
+(()=> {
+const $=id=>document.getElementById(id);
+const mode=$('mode'),a4=$('a4'),start=$('start'),status=$('status'),noteEl=$('note'),octaveEl=$('octave'),freqEl=$('frequency'),needle=$('needle'),tune=$('tune'),strings=$('strings');
+const names=['Do','Do♯','Ré','Ré♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
+const guitar=[40,45,50,55,59,64];let audio=null,stream=null,source=null,analyser=null,raf=0,selected=null;
+function hz(m){return Number(a4.value)*Math.pow(2,(m-69)/12)}
+function midiName(m){return names[(m%12+12)%12]}
+function targetMidi(m){if(mode.value==='chromatic')return m;return guitar.reduce((a,b)=>Math.abs(b-m)<Math.abs(a-m)?b:a,guitar[0])}
+function renderButtons(){strings.style.display=mode.value==='guitar'?'grid':'none';[...strings.children].forEach((b,i)=>b.classList.toggle('active',selected===guitar[i]))}
+mode.addEventListener('change',()=>{selected=null;renderButtons();resetDisplay()});
+strings.addEventListener('click',e=>{const b=e.target.closest('button[data-midi]');if(!b)return;selected=Number(b.dataset.midi);renderButtons();});
+a4.addEventListener('change',resetDisplay);
+function resetDisplay(){noteEl.textContent='—';octaveEl.textContent='';freqEl.textContent='— Hz';tune.textContent='En attente du son…';tune.className='tune';needle.style.left='50%'}
+function autoCorrelate(buf,sampleRate){
+ let size=buf.length,rms=0;for(let i=0;i<size;i++){const v=buf[i];rms+=v*v}rms=Math.sqrt(rms/size);if(rms<0.008)return -1;
+ let r1=0,r2=size-1,thres=0.15;for(let i=0;i<size/2;i++)if(Math.abs(buf[i])<thres){r1=i;break}for(let i=1;i<size/2;i++)if(Math.abs(buf[size-i])<thres){r2=size-i;break}
+ const data=buf.slice(r1,r2),n=data.length,corr=new Float32Array(n);
+ for(let lag=0;lag<n;lag++){let sum=0;for(let i=0;i<n-lag;i++)sum+=data[i]*data[i+lag];corr[lag]=sum}
+ let d=0;while(d+1<n&&corr[d]>corr[d+1])d++;let max=-1,period=-1;
+ for(let i=d;i<n;i++){if(corr[i]>max){max=corr[i];period=i}}
+ if(period<=0)return -1;
+ let better=period;if(period>0&&period<n-1){const x1=corr[period-1],x2=corr[period],x3=corr[period+1];const a=(x1+x3-2*x2)/2,b=(x3-x1)/2;if(a)better=period-b/(2*a)}
+ const f=sampleRate/better;return f>55&&f<1200?f:-1;
+}
+function update(){
+ if(!analyser)return;const buf=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(buf);
+ const f=autoCorrelate(buf,audio.sampleRate);
+ if(f>0){
+ const midiFloat=69+12*Math.log2(f/Number(a4.value)),m=Math.round(midiFloat),target=selected!==null&&mode.value==='guitar'?selected:targetMidi(midiFloat);
+ const targetF=hz(target),cents=1200*Math.log2(f/targetF),clamped=Math.max(-50,Math.min(50,cents));
+ noteEl.textContent=midiName(m);octaveEl.textContent='Octave '+(Math.floor(m/12)-1)+' · cible '+midiName(target)+' '+(Math.floor(target/12)-1);
+ freqEl.textContent=f.toFixed(1)+' Hz  ·  '+(cents>0?'+':'')+cents.toFixed(0)+' cents';
+ needle.style.left=(50+clamped)+'%';
+ if(Math.abs(cents)<=5){tune.textContent='✓ Parfaitement accordée';tune.className='tune good';needle.style.background='var(--accent)'}
+ else{tune.textContent=cents<0?'Trop bas — tends légèrement la corde':'Trop haut — détends légèrement la corde';tune.className='tune bad';needle.style.background='var(--yellow)'}
+ }else{freqEl.textContent='Écoute…';tune.textContent='Joue une corde seule';tune.className='tune';needle.style.left='50%';needle.style.background='var(--yellow)'}
+ raf=requestAnimationFrame(update);
+}
+async function stop(){
+ cancelAnimationFrame(raf);if(stream)stream.getTracks().forEach(t=>t.stop());if(audio)await audio.close().catch(()=>{});
+ stream=null;audio=null;analyser=null;source=null;start.textContent='🎙️ Démarrer l’accordeur';status.textContent='Microphone arrêté.';
+}
+start.addEventListener('click',async()=>{
+ if(stream){await stop();return}
+ try{
+ if(!navigator.mediaDevices?.getUserMedia)throw new Error('Le microphone nécessite une page sécurisée HTTPS et un navigateur récent.');
+ stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}});
+ audio=new (window.AudioContext||window.webkitAudioContext)();await audio.resume();source=audio.createMediaStreamSource(stream);analyser=audio.createAnalyser();analyser.fftSize=4096;source.connect(analyser);
+ start.textContent='Arrêter le microphone';status.textContent='Micro actif — joue une corde à vide.';update();
+ }catch(err){status.textContent=err.name==='NotAllowedError'?'Accès au microphone refusé. Autorise-le dans les réglages du navigateur.':err.message||'Impossible d’activer le microphone.';if(stream)await stop()}
+});
+renderButtons();
+if('serviceWorker'in navigator&&location.protocol.startsWith('http'))window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+})();
+</script>
+</body></html>
