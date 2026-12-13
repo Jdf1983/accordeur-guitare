@@ -1,0 +1,25 @@
+ACCORD EUR DE GUITARE — INSTALLATION
+
+Publication avec GitHub Pages :
+1. Ouvrir le dépôt GitHub accordeur-guitare.
+2. Aller dans Settings > Pages.
+3. Dans Build and deployment, choisir Deploy from a branch.
+4. Choisir la branche main et le dossier /(root), puis Save.
+5. Attendre quelques minutes. L'adresse sera :
+   https://jdf1983.github.io/accordeur-guitare/
+
+Sur Android :
+1. Ouvrir l'adresse dans Google Chrome.
+2. Autoriser l'accès au microphone lorsque l'application le demande.
+3. Menu ⋮ > Installer l'application (ou Ajouter à l'écran d'accueil).
+
+Le microphone nécessite HTTPS. GitHub Pages fournit HTTPS.
+L'application peut fonctionner hors connexion après son premier chargement.
+
+Utilisation :
+- Guitare standard : Mi-La-Ré-Sol-Si-Mi.
+- Chromatique : détecte les notes de la gamme.
+- Diapason La4 : réglable dans le menu.
+- Jouer une corde à la fois, dans un environnement calme.
+
+La précision dépend du microphone, du bruit ambiant et de la qualité du signal.
