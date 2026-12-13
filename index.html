@@ -38,7 +38,7 @@ footer{text-align:center;color:#71839b;font-size:12px;padding:8px 0 20px}
 <header><h1>🎸 Accordeur</h1><p>Un accordage simple, directement dans ton navigateur</p></header>
 <section class="panel">
 <div class="controls">
-<div class="control"><label for="mode">Mode</label><select id="mode"><option value="guitar">Guitare standard</option><option value="chromatic">Chromatique</option></select></div>
+<div class="control"><label for="mode">Mode</label><select id="mode"><option value="guitar">Guitare standard (EADGBE)</option><option value="dadgad">DADGAD</option><option value="chromatic">Chromatique</option></select></div>
 <div class="control"><label for="a4">Diapason La₄</label><select id="a4"><option value="440">440 Hz</option><option value="442">442 Hz</option><option value="438">438 Hz</option><option value="435">435 Hz</option><option value="432">432 Hz</option></select></div>
 </div>
 <button id="start">🎙️ Démarrer l’accordeur</button>
@@ -62,11 +62,12 @@ footer{text-align:center;color:#71839b;font-size:12px;padding:8px 0 20px}
 const $=id=>document.getElementById(id);
 const mode=$('mode'),a4=$('a4'),start=$('start'),status=$('status'),noteEl=$('note'),octaveEl=$('octave'),freqEl=$('frequency'),needle=$('needle'),tune=$('tune'),strings=$('strings');
 const names=['Do','Do♯','Ré','Ré♯','Mi','Fa','Fa♯','Sol','Sol♯','La','La♯','Si'];
-const guitar=[40,45,50,55,59,64];let audio=null,stream=null,source=null,analyser=null,raf=0,selected=null;
+const tunings={guitar:[40,45,50,55,59,64],dadgad:[38,45,50,55,57,62]};let audio=null,stream=null,source=null,analyser=null,raf=0,selected=null;
 function hz(m){return Number(a4.value)*Math.pow(2,(m-69)/12)}
 function midiName(m){return names[(m%12+12)%12]}
-function targetMidi(m){if(mode.value==='chromatic')return m;return guitar.reduce((a,b)=>Math.abs(b-m)<Math.abs(a-m)?b:a,guitar[0])}
-function renderButtons(){strings.style.display=mode.value==='guitar'?'grid':'none';[...strings.children].forEach((b,i)=>b.classList.toggle('active',selected===guitar[i]))}
+function currentTuning(){return tunings[mode.value]||[]}
+function targetMidi(m){if(mode.value==='chromatic')return m;const notes=currentTuning();return notes.reduce((a,b)=>Math.abs(b-m)<Math.abs(a-m)?b:a,notes[0])}
+function renderButtons(){const notes=currentTuning();strings.style.display=mode.value==='chromatic'?'none':'grid';strings.innerHTML=notes.map((m,i)=>'<button data-midi="'+m+'">'+midiName(m)+'</button>').join('');[...strings.children].forEach((b,i)=>b.classList.toggle('active',selected===notes[i]))}
 mode.addEventListener('change',()=>{selected=null;renderButtons();resetDisplay()});
 strings.addEventListener('click',e=>{const b=e.target.closest('button[data-midi]');if(!b)return;selected=Number(b.dataset.midi);renderButtons();});
 a4.addEventListener('change',resetDisplay);
@@ -86,7 +87,7 @@ function update(){
  if(!analyser)return;const buf=new Float32Array(analyser.fftSize);analyser.getFloatTimeDomainData(buf);
  const f=autoCorrelate(buf,audio.sampleRate);
  if(f>0){
- const midiFloat=69+12*Math.log2(f/Number(a4.value)),m=Math.round(midiFloat),target=selected!==null&&mode.value==='guitar'?selected:targetMidi(midiFloat);
+ const midiFloat=69+12*Math.log2(f/Number(a4.value)),m=Math.round(midiFloat),target=selected!==null&&mode.value!=='chromatic'?selected:targetMidi(midiFloat);
  const targetF=hz(target),cents=1200*Math.log2(f/targetF),clamped=Math.max(-50,Math.min(50,cents));
  noteEl.textContent=midiName(m);octaveEl.textContent='Octave '+(Math.floor(m/12)-1)+' · cible '+midiName(target)+' '+(Math.floor(target/12)-1);
  freqEl.textContent=f.toFixed(1)+' Hz  ·  '+(cents>0?'+':'')+cents.toFixed(0)+' cents';
